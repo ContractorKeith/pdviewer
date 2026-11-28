@@ -26,6 +26,10 @@ Date: 2026-10-31 (recorded 2026-11-28 from code comments). Status: accepted.
 - **Reopen restores, refocus only focuses** (issue #1). Done, Escape, and Hide Find Bar
   all close through `clear()`, which keeps the query. `requestFocus()` rescans only if
   results were cleared.
-- **Straggler filter.** Matches are rechecked against the query, NFKC-folded so
-  ligatures ("ﬁle") still match "file". Tracked as an excuse in
-  [#10](https://github.com/ContractorKeith/pdviewer/issues/10).
+- **No straggler filter** (#10). Every new scan first calls `cancelFindString()`.
+  Measured on macOS 26: after the cancel, no match from the old scan reaches the
+  delegate, even with a different delegate installed. So results are exactly what
+  PDFKit finds, and the text re-match (with its NFKC ligature workaround) is gone.
+  PDFKit does not match across line breaks. Tests:
+  `resultsAreExactlyWhatPDFKitFinds`, and `rapidQueryChangeKeepsAllMatches`, which
+  checks every result is the current query.

@@ -99,21 +99,36 @@ final class SearchControllerTests {
 
     @Test(arguments: ["apple", "zebra"])
     func refocusingDoesNotRescan(text: String) async {
-        let (search, _) = makeSearch()
+        let (search, view) = makeSearch()
+        var scans = 0
+        let observer = NotificationCenter.default.addObserver(
+            forName: .PDFDocumentDidBeginFind, object: view.document, queue: nil
+        ) { _ in scans += 1 }
+        defer { NotificationCenter.default.removeObserver(observer) }
         search.search(for: text)
+        #expect(scans == 1)
         search.requestFocus()
         for _ in 0..<200 where search.isSearching {
             try? await Task.sleep(for: .milliseconds(5))
         }
-        #expect(search.endEventCount == 1)
         search.next()
         let index = search.currentIndex
         let focus = search.focusRequest
         search.requestFocus()
-        try? await Task.sleep(for: .milliseconds(300))
         #expect(search.focusRequest == focus + 1)
-        #expect(search.endEventCount == 1)
+        #expect(scans == 1)
         #expect(search.currentIndex == index)
+    }
+
+    @Test(arguments: ["file", "apple", "the"])
+    func resultsAreExactlyWhatPDFKitFinds(text: String) async {
+        let harness = Harness()
+        let doc = TextPDF.make(pages: ["The profile file is filed", "Apple and the apple tree", "office affinity"])
+        harness.view.document = doc
+        harness.search.attach(harness.view)
+        retained.append(harness)
+        await run(text, on: harness.search)
+        #expect(harness.search.results.count == doc.findString(text, withOptions: .caseInsensitive).count)
     }
 
     @Test func newQueryReplacesResults() async {
@@ -151,10 +166,10 @@ final class SearchControllerTests {
         search.search(for: "alpha")
         try? await Task.sleep(for: .milliseconds(delayMs))
         search.search(for: "beta")
-        for _ in 0..<2000 where search.isSearching {
+        for _ in 0..<2000 where search.isSearching || search.results.count < expected {
             try? await Task.sleep(for: .milliseconds(5))
         }
-        try? await Task.sleep(for: .milliseconds(300))
         #expect(search.results.count == expected)
+        #expect(search.results.allSatisfy { $0.string?.lowercased() == "beta" })
     }
 }
