@@ -1,15 +1,4 @@
 #!/bin/bash
-# Build, sign, notarize, and package pdviewer as a DMG for GitHub Releases.
-#
-# Usage:
-#   SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
-#   NOTARY_PROFILE=pdviewer-notary \
-#   scripts/release.sh 0.1.0
-#
-# One-time setup for notarization (stores an app-specific password in the keychain):
-#   xcrun notarytool store-credentials pdviewer-notary --apple-id you@example.com --team-id TEAMID
-#
-# Without SIGN_IDENTITY the app is ad-hoc signed and not notarized (local testing only).
 set -euo pipefail
 
 VERSION="${1:?usage: release.sh <version>}"
@@ -24,7 +13,6 @@ cd "$ROOT"
 rm -rf "$DIST"
 mkdir -p "$DIST"
 
-# Stamp the version into project.yml-generated Info.plist via build settings.
 xcodegen generate -q
 xcodebuild -project pdviewer.xcodeproj -scheme pdviewer -configuration Release \
   -destination 'platform=macOS' -archivePath "$ARCHIVE" \
@@ -43,7 +31,6 @@ if [ -n "${SIGN_IDENTITY:-}" ]; then
   codesign --verify --strict --verbose=2 "$APP"
 fi
 
-# DMG via hdiutil: no extra tooling needed.
 mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"

@@ -4,7 +4,6 @@ import Testing
 import UniformTypeIdentifiers
 @testable import pdviewer
 
-/// Builds a small in-memory PDF so tests need no fixture files.
 enum TestPDF {
     static func make(pages: Int = 3) -> Data {
         let doc = PDFDocument()

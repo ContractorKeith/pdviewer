@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// File menu additions: Print goes through PDFView so pages print correctly.
 struct FileCommands: Commands {
     @FocusedValue(\.readerController) private var reader
 

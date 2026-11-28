@@ -2,13 +2,6 @@ import AppKit
 import Observation
 import PDFKit
 
-/// Text search for one document window: query, streaming results, highlight,
-/// next/previous. Attached to the PDFView by ReaderController.
-///
-/// Async strategy: `PDFDocument.beginFindString` + `PDFDocumentDelegate`. PDFKit
-/// scans pages off the main thread and calls back on main per match, so results
-/// stream in on a 4000-page file, no non-Sendable PDFKit objects cross actors,
-/// and `cancelFindString()` cancels cleanly when the query changes.
 @MainActor
 @Observable
 final class SearchController {
@@ -23,18 +16,13 @@ final class SearchController {
     private(set) var results: [PDFSelection] = []
     private(set) var currentIndex: Int?
     private(set) var isSearching = false
-    /// Bumped to ask the find bar to (re)focus its field.
     private(set) var focusRequest = 0
 
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var flushTask: Task<Void, Never>?
     @ObservationIgnored private var highlightsDirty = false
     @ObservationIgnored private var resultsCleared = true
-    /// Find-end events received (diagnostic, used by tests).
     @ObservationIgnored private(set) var endEventCount = 0
-    /// Scans begun minus end events seen. PDFKit posts one end event per scan,
-    /// cancelled or not, and a finished scan's event can arrive after the next
-    /// scan starts, so only the last outstanding event ends the current scan.
     @ObservationIgnored private var pendingScans = 0
     @ObservationIgnored private weak var searchedDocument: PDFDocument?
     @ObservationIgnored private let delegateProxy = DelegateProxy()
@@ -50,8 +38,6 @@ final class SearchController {
         return isSearching ? "Searching…" : "No results"
     }
 
-    // MARK: Attach / detach
-
     func attach(_ view: PDFView) {
         detach()
         pdfView = view
@@ -62,15 +48,11 @@ final class SearchController {
         pdfView = nil
     }
 
-    /// Reopening restores a retained query; refocusing an active search only focuses.
     func requestFocus() {
         if resultsCleared, !query.isEmpty { search() }
         focusRequest += 1
     }
 
-    // MARK: Searching
-
-    /// Typing path: wait ~200 ms for a pause before scanning.
     private func scheduleSearch() {
         debounceTask?.cancel()
         guard !query.isEmpty else { search(); return }
@@ -81,13 +63,11 @@ final class SearchController {
         }
     }
 
-    /// Sets the query and searches immediately (no debounce).
     func search(for text: String) {
         query = text
         search()
     }
 
-    /// Cancels any running scan, then starts a new one for the current query.
     func search() {
         debounceTask?.cancel()
         stopScan()
@@ -119,15 +99,12 @@ final class SearchController {
         pdfView?.setCurrentSelection(nil, animate: false)
     }
 
-    /// Empties results, highlights, and selection (find bar closed).
     func clear() {
         resultsCleared = true
         debounceTask?.cancel()
         stopScan()
         resetResults()
     }
-
-    // MARK: Navigation
 
     func next() { step(by: 1) }
     func previous() { step(by: -1) }
@@ -150,10 +127,7 @@ final class SearchController {
         applyHighlights()
     }
 
-    // MARK: Delegate events (main actor)
-
     fileprivate func didMatch(_ selection: PDFSelection) {
-        // Drop stragglers from a cancelled scan of a different query.
         guard isSearching, matchesQuery(selection) else { return }
         selection.color = Self.matchColor
         results.append(selection)
@@ -161,7 +135,6 @@ final class SearchController {
         scheduleHighlightFlush()
     }
 
-    /// NFKC folding so ligatures in the PDF text ("ﬁle") still match the query ("file").
     private func matchesQuery(_ selection: PDFSelection) -> Bool {
         guard let text = selection.string?.precomposedStringWithCompatibilityMapping else { return false }
         var options: String.CompareOptions = [.diacriticInsensitive, .widthInsensitive]
@@ -177,8 +150,6 @@ final class SearchController {
         applyHighlights()
     }
 
-    /// Highlights are batched while results stream so a common word on a
-    /// huge document doesn't rebuild the highlight list per match.
     private func scheduleHighlightFlush() {
         highlightsDirty = true
         guard flushTask == nil else { return }
@@ -195,9 +166,6 @@ final class SearchController {
         pdfView?.highlightedSelections = results.isEmpty ? nil : results
     }
 
-    /// PDFDocumentDelegate needs an NSObject; keep that out of the observable class.
-    /// PDFKit delivers find callbacks on the main thread, so a main-actor
-    /// `@preconcurrency` conformance is safe (it asserts if that ever changes).
     @MainActor
     private final class DelegateProxy: NSObject, @preconcurrency PDFDocumentDelegate {
         weak var owner: SearchController?

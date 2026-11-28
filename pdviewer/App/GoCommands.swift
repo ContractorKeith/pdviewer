@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Go menu: paging, go to page, back/forward history.
 struct GoCommands: Commands {
     @FocusedValue(\.readerController) private var reader
 
@@ -12,7 +11,6 @@ struct GoCommands: Commands {
             Button("Previous Page") { reader?.previousPage() }
                 .keyboardShortcut(.leftArrow, modifiers: .command)
                 .disabled(reader?.canGoToPreviousPage != true)
-            // First/Last are big jumps, so they go through history.
             Button("First Page") { reader?.history.jump(to: 0) }
                 .keyboardShortcut(.upArrow, modifiers: .command)
                 .disabled(reader?.canGoToPreviousPage != true)

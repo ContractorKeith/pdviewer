@@ -1,8 +1,6 @@
 import PDFKit
 import XCTest
 
-/// The one UI test: launch with a PDF, confirm it renders, and save screenshots.
-/// Set PDVIEWER_SHOTS to a directory to also write PNGs there (see `make uitest`).
 final class SmokeUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -10,7 +8,6 @@ final class SmokeUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        // Open a generated PDF from the app's own sandbox container so the path is readable.
         let pdf = try Self.writeFixture()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", pdf.path]
         app.launch()
@@ -25,28 +22,22 @@ final class SmokeUITests: XCTestCase {
                       || window.title.contains("Page 1 of 5"))
         save(window.screenshot(), name: "smoke-thumbnails")
 
-        // Outline sidebar.
         app.menuBars.menuItems["Show Outline"].click()
         XCTAssertTrue(app.staticTexts["Chapter 2"].waitForExistence(timeout: 5), "outline did not show")
         save(window.screenshot(), name: "smoke-outline")
 
-        // Find bar.
         app.typeKey("f", modifierFlags: .command)
         app.typeText("gamma")
         XCTAssertTrue(app.staticTexts["1 of 5"].waitForExistence(timeout: 10), "search found nothing")
         save(window.screenshot(), name: "smoke-find")
 
-        // Invert colors (persists in UserDefaults, so toggle it back).
         app.typeKey(.escape, modifierFlags: [])
         app.menuBars.menuItems["Invert Colors"].click()
         save(window.screenshot(), name: "smoke-invert")
         app.menuBars.menuItems["Invert Colors"].click()
 
-        // Key equivalents validate the File menu; a viewer must never end up "Locked".
         XCTAssertFalse(window.title.contains("Locked"), "document should not be locked: \(window.title)")
     }
-
-    // MARK: Helpers
 
     private func save(_ shot: XCUIScreenshot, name: String) {
         let attachment = XCTAttachment(screenshot: shot)
@@ -59,7 +50,6 @@ final class SmokeUITests: XCTestCase {
         }
     }
 
-    /// Five text pages with an outline, written into the app's container.
     private static func writeFixture() throws -> URL {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let dir = home.appending(path: "Library/Containers/com.contractorkeith.pdviewer/Data/Documents")

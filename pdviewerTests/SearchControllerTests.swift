@@ -6,8 +6,6 @@ import Testing
 final class SearchControllerTests {
     private var retained: [AnyObject] = []
 
-    /// Three pages: "Apple" x2 on page 1, "apple" on page 2, "Banana" on page 3.
-    /// Holds the PDFView strongly; SearchController only keeps it weakly.
     @MainActor private final class Harness {
         let view = PDFView(frame: CGRect(x: 0, y: 0, width: 600, height: 800))
         let search = SearchController()
@@ -21,7 +19,6 @@ final class SearchControllerTests {
         return (harness.search, harness.view)
     }
 
-    /// Runs a search and waits (bounded) for the scan to finish.
     private func run(_ text: String, on search: SearchController) async {
         search.search(for: text)
         for _ in 0..<200 where search.isSearching {
@@ -76,7 +73,6 @@ final class SearchControllerTests {
     @Test func reopenRestoresRetainedQueryAndNavigation() async {
         let (search, view) = makeSearch()
         await run("apple", on: search)
-        // Done, Escape, and Hide Find Bar all close through clear().
         for _ in 0..<3 {
             search.clear()
             #expect(search.query == "apple")
@@ -139,11 +135,6 @@ final class SearchControllerTests {
         #expect(search.results.count == 1)
     }
 
-    /// Starting a second search while the first is mid-scan must not lose matches.
-    /// Experiment: PDFKit posts exactly one end event per scan. For a scan cancelled
-    /// mid-flight it is delivered synchronously inside `cancelFindString()`; a scan
-    /// that finished naturally posts its event asynchronously, which can land after
-    /// the next scan has started. `pendingScans` accounts for both.
     @Test(arguments: [0, 5])
     func rapidQueryChangeKeepsAllMatches(delayMs: Int) async {
         let line = String(repeating: "alpha beta gamma ", count: 20)
@@ -163,7 +154,6 @@ final class SearchControllerTests {
         for _ in 0..<2000 where search.isSearching {
             try? await Task.sleep(for: .milliseconds(5))
         }
-        // Let any stale end event arrive, then compare.
         try? await Task.sleep(for: .milliseconds(300))
         #expect(search.results.count == expected)
     }

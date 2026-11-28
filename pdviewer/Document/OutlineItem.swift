@@ -1,14 +1,11 @@
 import PDFKit
 
-/// Value-type snapshot of a PDFOutline tree for SwiftUI `List(children:)`.
 struct OutlineItem: Identifiable, Hashable {
     let id: String
     let label: String
     let pageIndex: Int?
-    /// nil when empty, so the List shows no disclosure triangle.
     let children: [OutlineItem]?
 
-    /// Top-level items of the document outline (empty if none).
     static func build(from document: PDFDocument) -> [OutlineItem] {
         guard let root = document.outlineRoot else { return [] }
         return items(of: root, in: document, path: "")
@@ -29,7 +26,6 @@ struct OutlineItem: Identifiable, Hashable {
         }
     }
 
-    /// ID of the item with the greatest page at or before `page`.
     static func currentID(in items: [OutlineItem], page: Int) -> String? {
         var best: (id: String, page: Int)?
         func walk(_ list: [OutlineItem]) {

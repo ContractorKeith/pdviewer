@@ -1,7 +1,6 @@
 import AppKit
 import PDFKit
 
-/// Builds an in-memory PDF with real, searchable text (one string per page).
 enum TextPDF {
     static func make(pages: [String]) -> PDFDocument {
         let data = NSMutableData()

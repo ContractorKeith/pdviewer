@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Sidebar: thumbnails or outline, picked by `controller.sidebarMode`.
 struct SidebarView: View {
     @Bindable var controller: ReaderController
 

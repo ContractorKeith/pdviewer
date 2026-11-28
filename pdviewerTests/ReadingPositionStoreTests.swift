@@ -4,7 +4,6 @@ import Testing
 
 @MainActor
 struct ReadingPositionStoreTests {
-    /// Fresh temp dir per test; returns the positions.json URL and a fake "pdf" file URL.
     private func makePaths(fileBytes: Int = 100) throws -> (store: URL, pdf: URL) {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -86,7 +85,7 @@ struct ReadingPositionStoreTests {
         let urls = (0..<5).map { dir.appending(path: "f\($0).pdf") }
         for url in urls {
             store.save(for: url, from: reader)
-            Thread.sleep(forTimeInterval: 0.01)  // distinct updatedAt
+            Thread.sleep(forTimeInterval: 0.01)
         }
         #expect(store.position(for: urls[0]) == nil)
         #expect(store.position(for: urls[1]) == nil)
@@ -102,7 +101,7 @@ struct ReadingPositionStoreTests {
         store.save(for: paths.pdf, from: reader)
         #expect(store.writeCount == 0)
         store.flush()
-        store.flush()  // nothing dirty: no second write
+        store.flush()
         #expect(store.writeCount == 1)
         #expect(FileManager.default.fileExists(atPath: paths.store.path))
     }
@@ -115,7 +114,6 @@ struct ReadingPositionStoreTests {
         first.save(for: paths.pdf, from: c1)
         first.flush()
 
-        // New session: a stray page-0 save arrives before restore runs.
         let second = ReadingPositionStore(fileURL: paths.store)
         let (c2, _) = makeController()
         second.save(for: paths.pdf, from: c2)
@@ -123,7 +121,6 @@ struct ReadingPositionStoreTests {
         #expect(c2.currentPageIndex == 5)
     }
 
-    /// Write a raw positions.json whose entries are keyed by the test PDFs.
     private func writeStore(_ json: String, to url: URL) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -143,7 +140,6 @@ struct ReadingPositionStoreTests {
         let paths = try makePaths()
         try writeStore("{\(entry(paths.pdf, page: 3, mode: mode))}", to: paths.store)
         let (reader, view) = makeController()
-        // Would raise NSRangeException inside PDFView.setDisplayMode before the fix.
         ReadingPositionStore(fileURL: paths.store).restore(for: paths.pdf, into: reader)
         #expect(view.displayMode == .singlePageContinuous)
         #expect(reader.currentPageIndex == 3)

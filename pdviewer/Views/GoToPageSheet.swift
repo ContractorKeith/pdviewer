@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Sheet for jumping to a page number (1-based in the UI).
 struct GoToPageSheet: View {
     let controller: ReaderController
     @State private var text = ""

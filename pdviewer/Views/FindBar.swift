@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Find bar shown above the page view when `controller.isFindBarVisible`.
 struct FindBar: View {
     let controller: ReaderController
     @FocusState private var fieldFocused: Bool
@@ -46,7 +45,6 @@ struct FindBar: View {
         .onChange(of: search.focusRequest) { fieldFocused = true }
     }
 
-    /// Enter goes to the next match; Shift+Enter to the previous.
     private func submit() {
         if NSEvent.modifierFlags.contains(.shift) {
             controller.search.previous()

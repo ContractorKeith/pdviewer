@@ -2,9 +2,6 @@ import AppKit
 import OSLog
 import PDFKit
 
-/// Remembers where the user left off in each file (page, zoom, display mode)
-/// and restores it on reopen. App-wide singleton; keyed by resolved file path.
-/// Persisted as one JSON file; writes are debounced.
 @MainActor
 final class ReadingPositionStore {
     static let shared = ReadingPositionStore(fileURL: defaultURL)
@@ -23,14 +20,10 @@ final class ReadingPositionStore {
     private var isLoaded = false
     private var isDirty = false
     private var writeTask: Task<Void, Never>?
-    /// Keys whose restore has started this session. Until then, saves must not
-    /// overwrite an existing entry with the freshly opened (page 0) state.
     private var restoredKeys: Set<String> = []
-    /// Keys waiting on a retried restore; saves are ignored meanwhile.
     private var restoring: Set<String> = []
     private var terminateObserver: NSObjectProtocol?
 
-    /// Number of disk writes performed (for tests).
     private(set) var writeCount = 0
 
     init(fileURL: URL, capacity: Int = 500, debounce: Duration = .seconds(1)) {
@@ -44,9 +37,6 @@ final class ReadingPositionStore {
         }
     }
 
-    // MARK: Public API
-
-    /// Apply the saved position for `url` to `controller`, if one exists.
     func restore(for url: URL?, into controller: ReaderController) {
         guard let url else { return }
         let key = Self.key(for: url)
@@ -55,7 +45,6 @@ final class ReadingPositionStore {
             apply(key: key, url: url, to: controller)
             return
         }
-        // PDFView not attached or document not loaded yet: retry once, then give up.
         restoring.insert(key)
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
@@ -64,7 +53,6 @@ final class ReadingPositionStore {
         }
     }
 
-    /// Record the controller's current position for `url`. Cheap: memory now, disk later.
     func save(for url: URL?, from controller: ReaderController) {
         guard let url, controller.pageCount > 0 else { return }
         let key = Self.key(for: url)
@@ -85,7 +73,6 @@ final class ReadingPositionStore {
         scheduleWrite()
     }
 
-    /// Write pending changes to disk now.
     func flush() {
         writeTask?.cancel()
         writeTask = nil
@@ -104,13 +91,10 @@ final class ReadingPositionStore {
         }
     }
 
-    /// Saved position for `url`, for tests.
     func position(for url: URL) -> ReadingPosition? {
         loadIfNeeded()
         return positions[Self.key(for: url)]
     }
-
-    // MARK: Internals
 
     static func key(for url: URL) -> String {
         url.standardizedFileURL.resolvingSymlinksInPath().path
@@ -124,7 +108,6 @@ final class ReadingPositionStore {
     }
 
     private static func fileSize(of url: URL) -> Int64? {
-        // attributesOfItem, not resourceValues: URL caches resource values and would go stale.
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int64
     }
 
@@ -133,8 +116,6 @@ final class ReadingPositionStore {
         guard let entry = positions[key],
               entry.fileSize == nil || entry.fileSize == Self.fileSize(of: url),
               entry.pageIndex >= 0, entry.pageIndex < controller.pageCount else { return }
-        // PDFDisplayMode is an imported C enum: init(rawValue:) never fails, and an
-        // out-of-range value makes PDFView raise NSRangeException. Match known cases only.
         if let mode = Self.displayModes.first(where: { $0.rawValue == entry.displayMode }) {
             controller.setDisplayMode(mode)
         }
@@ -149,11 +130,10 @@ final class ReadingPositionStore {
     private func loadIfNeeded() {
         guard !isLoaded else { return }
         isLoaded = true
-        guard let data = try? Data(contentsOf: fileURL) else { return }  // missing: start empty
+        guard let data = try? Data(contentsOf: fileURL) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         do {
-            // Decode per entry so one malformed record does not discard the rest.
             let entries = try decoder.decode([String: LenientPosition].self, from: data)
             positions = entries.compactMapValues(\.value)
         } catch {
@@ -179,7 +159,6 @@ final class ReadingPositionStore {
     }
 }
 
-/// Decodes a stored position, or nil if that one entry is malformed.
 private struct LenientPosition: Decodable {
     let value: ReadingPosition?
     init(from decoder: Decoder) throws {

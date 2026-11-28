@@ -1,7 +1,6 @@
 import PDFKit
 import SwiftUI
 
-/// Window toolbar: zoom, display mode, page position.
 struct ReaderToolbar: ToolbarContent {
     let controller: ReaderController
     var fileURL: URL?
@@ -61,7 +60,6 @@ struct ReaderToolbar: ToolbarContent {
     }
 }
 
-/// The four PDFView display modes with their menu titles and symbols.
 enum DisplayModeOption: CaseIterable, Identifiable {
     case single, singleContinuous, twoUp, twoUpContinuous
 
@@ -99,8 +97,6 @@ enum DisplayModeOption: CaseIterable, Identifiable {
     }
 }
 
-/// Editable page number with an "of N" label. Shows the live page unless the
-/// user is typing; commits on Enter, discards on blur.
 private struct PageField: View {
     let controller: ReaderController
     @State private var draft: String?
