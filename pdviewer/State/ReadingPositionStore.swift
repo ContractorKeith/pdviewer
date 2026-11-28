@@ -14,6 +14,7 @@ final class ReadingPositionStore {
     private let fileURL: URL
     private let capacity: Int
     private let debounce: Duration
+    private let now: () -> Date
     private let log = Logger(subsystem: "com.contractorkeith.pdviewer", category: "ReadingPositionStore")
 
     private var positions: [String: ReadingPosition] = [:]
@@ -21,15 +22,13 @@ final class ReadingPositionStore {
     private var isDirty = false
     private var writeTask: Task<Void, Never>?
     private var restoredKeys: Set<String> = []
-    private var restoring: Set<String> = []
     private var terminateObserver: NSObjectProtocol?
 
-    private(set) var writeCount = 0
-
-    init(fileURL: URL, capacity: Int = 500, debounce: Duration = .seconds(1)) {
+    init(fileURL: URL, capacity: Int = 500, debounce: Duration = .seconds(1), now: @escaping () -> Date = Date.init) {
         self.fileURL = fileURL
         self.capacity = capacity
         self.debounce = debounce
+        self.now = now
         terminateObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -38,26 +37,16 @@ final class ReadingPositionStore {
     }
 
     func restore(for url: URL?, into controller: ReaderController) {
-        guard let url else { return }
+        guard let url, controller.pdfView != nil, controller.pageCount > 0 else { return }
         let key = Self.key(for: url)
         restoredKeys.insert(key)
-        if Self.isReady(controller) {
-            apply(key: key, url: url, to: controller)
-            return
-        }
-        restoring.insert(key)
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            if Self.isReady(controller) { apply(key: key, url: url, to: controller) }
-            restoring.remove(key)
-        }
+        apply(key: key, url: url, to: controller)
     }
 
     func save(for url: URL?, from controller: ReaderController) {
         guard let url, controller.pageCount > 0 else { return }
         let key = Self.key(for: url)
         loadIfNeeded()
-        guard !restoring.contains(key) else { return }
         if positions[key] != nil, !restoredKeys.contains(key) { return }
         restoredKeys.insert(key)
 
@@ -65,9 +54,9 @@ final class ReadingPositionStore {
             pageIndex: controller.currentPageIndex,
             scaleFactor: Double(controller.scaleFactor),
             autoScales: controller.autoScales,
-            displayMode: controller.displayMode.rawValue,
+            displayMode: DisplayModeOption.option(for: controller.displayMode),
             fileSize: Self.fileSize(of: url),
-            updatedAt: Date()
+            updatedAt: now()
         )
         evictIfNeeded()
         scheduleWrite()
@@ -85,26 +74,13 @@ final class ReadingPositionStore {
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(positions).write(to: fileURL, options: .atomic)
-            writeCount += 1
         } catch {
             log.error("Could not write positions: \(error.localizedDescription)")
         }
     }
 
-    func position(for url: URL) -> ReadingPosition? {
-        loadIfNeeded()
-        return positions[Self.key(for: url)]
-    }
-
     static func key(for url: URL) -> String {
         url.standardizedFileURL.resolvingSymlinksInPath().path
-    }
-
-    private static let displayModes: [PDFDisplayMode] =
-        [.singlePage, .singlePageContinuous, .twoUp, .twoUpContinuous]
-
-    private static func isReady(_ controller: ReaderController) -> Bool {
-        controller.pdfView != nil && controller.pageCount > 0
     }
 
     private static func fileSize(of url: URL) -> Int64? {
@@ -116,8 +92,8 @@ final class ReadingPositionStore {
         guard let entry = positions[key],
               entry.fileSize == nil || entry.fileSize == Self.fileSize(of: url),
               entry.pageIndex >= 0, entry.pageIndex < controller.pageCount else { return }
-        if let mode = Self.displayModes.first(where: { $0.rawValue == entry.displayMode }) {
-            controller.setDisplayMode(mode)
+        if let mode = entry.displayMode {
+            controller.setDisplayMode(mode.mode)
         }
         if entry.autoScales || !entry.scaleFactor.isFinite {
             controller.fitWidth()

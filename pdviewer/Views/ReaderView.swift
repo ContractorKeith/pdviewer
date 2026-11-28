@@ -36,7 +36,9 @@ struct ReaderView: View {
         .sheet(isPresented: $controller.isGoToPagePresented) { GoToPageSheet(controller: controller) }
         .navigationSubtitle(pageSubtitle)
         .focusedSceneValue(\.readerController, controller)
-        .task { ReadingPositionStore.shared.restore(for: fileURL, into: controller) }
+        .onChange(of: controller.pageCount, initial: true) {
+            ReadingPositionStore.shared.restore(for: fileURL, into: controller)
+        }
         .onChange(of: controller.currentPageIndex) { savePosition() }
         .onChange(of: controller.scaleFactor) { savePosition() }
         .onChange(of: controller.displayMode) { savePosition() }

@@ -19,7 +19,7 @@ Skeptic reviews: round 2 (2026-11-01, `f3e8082`) fixed #5, #6, #7; open weakness
 make gen     # regenerate pdviewer.xcodeproj from project.yml (xcodegen)
 make build   # Debug build into build/
 make test    # unit tests (Swift Testing)
-make uitest  # one XCUITest smoke run: opens a PDF, checks sidebar/search, saves screenshots
+make uitest  # XCUITests: opens a PDF, checks sidebar/search, relaunch restore, screenshots
 make run PDF=path/to/file.pdf   # build and open the app with a file
 make lint    # swiftlint (no_comments ratchet) + scripts/check-comments.sh
 make lint-baseline  # rewrite .swiftlint-baseline.json; only after deleting comments
@@ -32,17 +32,18 @@ entitlements are generated and gitignored; edit `project.yml` instead.
 pdviewer/
   App/        pdviewerApp (DocumentGroup(viewing:)), ReaderCommands composes
               FileCommands / ViewCommands / GoCommands / FindCommands (one per menu).
-  Document/   PDFFileDocument: read-only FileDocument wrapping PDFDocument.
+  Document/   PDFFileDocument: read-only FileDocument holding the PDF bytes.
   State/      ReaderController: the one seam between UI and PDFView. Mirrors
               PDFView state, exposes paging/zoom actions, owns the
               sub-controllers SearchController, NavigationHistory.
               ReadingPositionStore: per-file last position, app-wide.
+              DisplayModeOption: the four display modes (menus, toolbar, storage).
               Preferences: UserDefaults keys for @AppStorage.
   Views/      ReaderView (layout + wiring only), PDFKitView (NSViewRepresentable),
               SidebarView, ReaderToolbar, FindBar.
 pdviewerTests/  Swift Testing. TestPDF.make() (blank pages) and TextPDF.make()
                 (searchable text) build in-memory fixtures.
-pdviewerUITests/ One XCUITest smoke test; screenshots via `make uitest`.
+pdviewerUITests/ XCUITest smoke + relaunch-restore tests; screenshots via `make uitest`.
 scripts/        make-icon.swift (app icon), release.sh (sign, notarize, DMG).
 ```
 Views never touch `PDFView` directly; they go through `ReaderController`.
