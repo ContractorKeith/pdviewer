@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 BASELINE=.swiftlint-baseline.json
 status=0
 
-count() { grep -oE '"ruleIdentifier" *: *"no_comments"' | wc -l | tr -d ' '; }
+count() { { grep -oE '"ruleIdentifier" *: *"no_comments"' || true; } | wc -l | tr -d ' '; }
 
 if grep -rnE 'swiftlint:(disable|enable).*no_comments' pdviewer pdviewerTests pdviewerUITests; then
   echo "error: no_comments may not be disabled inline" >&2

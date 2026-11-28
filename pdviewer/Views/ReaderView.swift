@@ -2,12 +2,24 @@ import PDFKit
 import SwiftUI
 
 struct ReaderView: View {
-    let document: PDFDocument
+    let data: Data
     let fileURL: URL?
 
     @State private var controller = ReaderController()
+    @State private var document: PDFDocument?
 
     var body: some View {
+        Group {
+            if let document {
+                reader(document)
+            } else {
+                Color.clear.frame(minWidth: 560, minHeight: 360)
+            }
+        }
+        .task { if document == nil { document = PDFDocument(data: data) } }
+    }
+
+    private func reader(_ document: PDFDocument) -> some View {
         NavigationSplitView(columnVisibility: columnVisibility) {
             SidebarView(controller: controller)
                 .navigationSplitViewColumnWidth(min: 160, ideal: 220, max: 400)

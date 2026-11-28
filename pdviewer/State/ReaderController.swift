@@ -95,24 +95,47 @@ final class ReaderController {
     func actualSize() { setScale(1) }
 
     func fitWidth() {
-        pdfView?.autoScales = true
+        guard let view = pdfView else { return }
+        guard !Self.continuousModes.contains(view.displayMode),
+              let page = view.currentPage else {
+            view.autoScales = true
+            return
+        }
+        let across: CGFloat = view.displayMode == .twoUp ? 2 : 1
+        let width = Self.displayedSize(of: page, in: view).width * across
+        let available = Self.availableSize(in: view).width
+        guard width > 0, available > 0 else {
+            view.autoScales = true
+            return
+        }
+        setScale(available / width)
     }
 
     func fitPage() {
         guard let view = pdfView else { return }
         let fallback = view.scaleFactorForSizeToFit
         guard let page = view.currentPage else { return setScale(fallback) }
-        var size = page.bounds(for: view.displayBox).size
-        if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
-        let margins = view.displaysPageBreaks ? view.pageBreakMargins : NSEdgeInsets()
-        let available = CGSize(
-            width: view.bounds.width - margins.left - margins.right,
-            height: view.bounds.height - margins.top - margins.bottom
-        )
+        let size = Self.displayedSize(of: page, in: view)
+        let available = Self.availableSize(in: view)
         guard size.width > 0, size.height > 0, available.width > 0, available.height > 0 else {
             return setScale(fallback)
         }
         setScale(min(available.width / size.width, available.height / size.height))
+    }
+
+    private static let continuousModes: Set<PDFDisplayMode> = [.singlePageContinuous, .twoUpContinuous]
+
+    private static func displayedSize(of page: PDFPage, in view: PDFView) -> CGSize {
+        let size = page.bounds(for: view.displayBox).size
+        return page.rotation % 180 == 0 ? size : CGSize(width: size.height, height: size.width)
+    }
+
+    private static func availableSize(in view: PDFView) -> CGSize {
+        let margins = view.displaysPageBreaks ? view.pageBreakMargins : NSEdgeInsets()
+        return CGSize(
+            width: view.bounds.width - margins.left - margins.right,
+            height: view.bounds.height - margins.top - margins.bottom
+        )
     }
 
     func setScale(_ scale: CGFloat) {

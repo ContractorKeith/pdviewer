@@ -4,7 +4,7 @@ import SwiftUI
 struct PdviewerApp: App {
     var body: some Scene {
         DocumentGroup(viewing: PDFFileDocument.self) { config in
-            ReaderView(document: config.document.pdf, fileURL: config.fileURL)
+            ReaderView(data: config.document.data, fileURL: config.fileURL)
         }
         .commands {
             ReaderCommands()
