@@ -13,8 +13,13 @@ Date: 2026-11-01 (recorded 2026-11-28 from code comments). Status: accepted.
   a zero-sized view clamps the scale to the floor and silently turns auto-fit off. The
   same test builds the view zero-sized and then lays it out, which is when the floor
   applies. Unit tests set the same limits on their window-less PDFView.
-- **Fit width is `autoScales = true`.** Whether that fits width in every display mode is
-  unverified; see [#13](https://github.com/ContractorKeith/pdviewer/issues/13).
+- **Fit width uses `autoScales` only in continuous modes** (#13). Measured on macOS 26:
+  in Single Page and Two Pages modes, `autoScales` fits the whole page, so a portrait
+  page in a wide window came out about 60% of the width. In those modes `fitWidth()`
+  sets a fixed scale: view width minus page-break margins, divided by the page width
+  (times two for Two Pages). That fixed scale does not follow window resizes. Test:
+  `fitWidthFillsWidthInEveryMode`, which covers all four modes with portrait and
+  landscape pages.
 - **Fit page computes the scale** from the current page's display-box size (swapped for
   90/270 degree rotation) against the view bounds minus page-break margins. It falls
   back to `scaleFactorForSizeToFit` when either size is zero.

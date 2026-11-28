@@ -2,11 +2,10 @@ import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct PDFFileDocument: FileDocument, @unchecked Sendable {
+struct PDFFileDocument: FileDocument {
     static let readableContentTypes: [UTType] = [.pdf]
     static let writableContentTypes: [UTType] = [.pdf]
 
-    let pdf: PDFDocument
     let data: Data
 
     init(configuration: ReadConfiguration) throws {
@@ -17,10 +16,9 @@ struct PDFFileDocument: FileDocument, @unchecked Sendable {
     }
 
     init(data: Data) throws {
-        guard let pdf = PDFDocument(data: data) else {
+        guard PDFDocument(data: data) != nil else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        self.pdf = pdf
         self.data = data
     }
 

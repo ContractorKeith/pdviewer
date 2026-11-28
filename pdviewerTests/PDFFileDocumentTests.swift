@@ -17,7 +17,7 @@ enum TestPDF {
 struct PDFFileDocumentTests {
     @Test func opensValidPDF() throws {
         let doc = try PDFFileDocument(data: TestPDF.make(pages: 3))
-        #expect(doc.pdf.pageCount == 3)
+        #expect(PDFDocument(data: doc.data)?.pageCount == 3)
     }
 
     @Test func rejectsGarbage() {

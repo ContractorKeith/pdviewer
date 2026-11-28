@@ -16,6 +16,7 @@ Extends [document architecture](../features/document-architecture/DECISION.md).
   through those menu items.
 - **`init(data:)` exists for tests**, because `FileDocument.ReadConfiguration` has no
   public initializer.
-- **`@unchecked Sendable`.** `PDFDocument` is a non-Sendable class. The conformance
-  relies on it only being touched on the main actor. Tracked as an excuse in
-  [#9](https://github.com/ContractorKeith/pdviewer/issues/9).
+- **The document holds bytes only** (#9). `PDFFileDocument` keeps `Data`, so it is
+  `Sendable` without `@unchecked`. `init(data:)` still parses once to reject
+  non-PDFs. `ReaderView` builds the `PDFDocument` on the main actor in `.task`, so a
+  non-Sendable PDFKit object never crosses actors.

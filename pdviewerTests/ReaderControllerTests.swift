@@ -141,4 +141,31 @@ struct ReaderControllerTests {
         #expect(view.autoScales)
         #expect(3456 * view.scaleFactor <= 650)
     }
+
+    @Test(arguments: [PDFDisplayMode.singlePage, .singlePageContinuous, .twoUp, .twoUpContinuous],
+          [CGSize(width: 612, height: 792), CGSize(width: 792, height: 612)])
+    func fitWidthFillsWidthInEveryMode(mode: PDFDisplayMode, pageSize: CGSize) {
+        let doc = PDFDocument()
+        for i in 0..<4 {
+            let page = PDFPage()
+            page.setBounds(NSRect(origin: .zero, size: pageSize), for: .mediaBox)
+            doc.insert(page, at: i)
+        }
+        let view = PDFView(frame: .zero)
+        view.document = doc
+        view.minScaleFactor = ReaderController.minScaleFactor
+        view.maxScaleFactor = ReaderController.maxScaleFactor
+        view.displaysPageBreaks = true
+        view.pageBreakMargins = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
+        view.displayMode = mode
+        let controller = ReaderController()
+        controller.attach(view)
+        view.frame = NSRect(x: 0, y: 0, width: 600, height: 500)
+        view.layoutDocumentView()
+        controller.fitWidth()
+        view.layoutDocumentView()
+        let across: CGFloat = mode == .twoUp || mode == .twoUpContinuous ? 2 : 1
+        let shown = pageSize.width * view.scaleFactor * across
+        #expect(abs(shown - 584) < 10, "mode \(mode.rawValue): \(shown) pt shown in 584 pt")
+    }
 }
