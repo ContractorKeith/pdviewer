@@ -1,9 +1,6 @@
 import Observation
 import PDFKit
 
-/// Back/forward history of page destinations within one document window.
-/// Attached to the PDFView by ReaderController. Only explicit jumps are
-/// recorded; ordinary scrolling is not.
 @MainActor
 @Observable
 final class NavigationHistory {
@@ -24,7 +21,6 @@ final class NavigationHistory {
         pdfView = nil
     }
 
-    /// Records the current page, clears forward history, then navigates.
     func jump(to index: Int) {
         guard let current = currentIndex else { return }
         let target = clamp(index)

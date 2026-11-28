@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Edit > Find submenu.
 struct FindCommands: Commands {
     @FocusedValue(\.readerController) private var reader
 

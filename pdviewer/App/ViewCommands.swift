@@ -1,7 +1,6 @@
 import PDFKit
 import SwiftUI
 
-/// View menu: zoom, display mode, sidebar.
 struct ViewCommands: Commands {
     @FocusedValue(\.readerController) private var reader
     @AppStorage(Preferences.invertColors) private var invertColors = false
@@ -12,7 +11,6 @@ struct ViewCommands: Commands {
             Button("Zoom In") { reader?.zoomIn() }
                 .keyboardShortcut("+", modifiers: .command)
                 .disabled(reader == nil)
-            // US keyboards type "+" as ⇧=, so ⌘= needs its own binding.
             Button("Zoom In") { reader?.zoomIn() }
                 .keyboardShortcut("=", modifiers: .command)
                 .disabled(reader == nil)
@@ -41,7 +39,6 @@ struct ViewCommands: Commands {
             Toggle("Invert Colors", isOn: $invertColors)
                 .keyboardShortcut("i", modifiers: [.command, .option])
         }
-        // Replaces the system sidebar item so the menu has one toggle, not two.
         CommandGroup(replacing: .sidebar) {
             Button(reader?.isSidebarVisible == false ? "Show Sidebar" : "Hide Sidebar") {
                 reader?.isSidebarVisible.toggle()

@@ -1,7 +1,4 @@
 #!/usr/bin/env swift
-// Renders the app icon: a white page with a folded corner on a blue gradient
-// squircle, in every size the macOS asset catalog wants.
-// Usage: swift scripts/make-icon.swift pdviewer/Resources/Assets.xcassets/AppIcon.appiconset
 
 import AppKit
 
@@ -15,12 +12,10 @@ func draw(size: CGFloat) -> NSImage {
     guard let ctx = NSGraphicsContext.current?.cgContext else { return image }
     let s = size / 1024
 
-    // macOS icon grid: 824pt squircle centered in 1024 canvas.
     let inset = 100 * s
     let rect = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
     let squircle = NSBezierPath(roundedRect: rect, xRadius: 185 * s, yRadius: 185 * s)
 
-    // Shadow under the tile.
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -12 * s), blur: 24 * s,
                   color: NSColor.black.withAlphaComponent(0.35).cgColor)
@@ -28,7 +23,6 @@ func draw(size: CGFloat) -> NSImage {
     squircle.fill()
     ctx.restoreGState()
 
-    // Gradient tile.
     squircle.addClip()
     let gradient = NSGradient(colors: [
         NSColor(calibratedRed: 0.24, green: 0.52, blue: 0.93, alpha: 1),
@@ -36,7 +30,6 @@ func draw(size: CGFloat) -> NSImage {
     ])!
     gradient.draw(in: rect, angle: -90)
 
-    // Page with folded corner.
     let pw = 440 * s, ph = 560 * s, fold = 120 * s
     let px = (size - pw) / 2, py = (size - ph) / 2
     let page = NSBezierPath()
@@ -53,7 +46,6 @@ func draw(size: CGFloat) -> NSImage {
     page.fill()
     ctx.restoreGState()
 
-    // Fold.
     let foldPath = NSBezierPath()
     foldPath.move(to: CGPoint(x: px + pw - fold, y: py + ph))
     foldPath.line(to: CGPoint(x: px + pw - fold, y: py + ph - fold))
@@ -62,7 +54,6 @@ func draw(size: CGFloat) -> NSImage {
     NSColor(calibratedWhite: 0.82, alpha: 1).setFill()
     foldPath.fill()
 
-    // Text lines.
     NSColor(calibratedWhite: 0.72, alpha: 1).setFill()
     let lineX = px + 56 * s
     let widths: [CGFloat] = [250, 320, 300, 330, 200].map { $0 * s }
@@ -79,7 +70,6 @@ func draw(size: CGFloat) -> NSImage {
 func writePNG(_ image: NSImage, pixels: Int, to path: String) {
     guard let tiff = image.tiffRepresentation,
           let rep = NSBitmapImageRep(data: tiff) else { return }
-    // Re-sample to exact pixel size regardless of screen scale.
     let out = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
                                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!

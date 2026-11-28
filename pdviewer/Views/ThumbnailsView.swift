@@ -1,7 +1,6 @@
 import PDFKit
 import SwiftUI
 
-/// PDFKit's thumbnail strip. Setting `pdfView` syncs selection and scrolling.
 struct ThumbnailsView: NSViewRepresentable {
     let controller: ReaderController
 
@@ -14,7 +13,6 @@ struct ThumbnailsView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: PDFThumbnailView, context: Context) {
-        // pdfView may have been nil at make time.
         if view.pdfView !== controller.pdfView { view.pdfView = controller.pdfView }
     }
 }

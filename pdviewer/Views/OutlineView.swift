@@ -1,7 +1,6 @@
 import PDFKit
 import SwiftUI
 
-/// Document outline (table of contents). Click jumps through history.
 struct OutlineView: View {
     let controller: ReaderController
     @State private var items: [OutlineItem] = []
@@ -16,7 +15,6 @@ struct OutlineView: View {
                 list
             }
         }
-        // Rebuild only when the document changes, not on every page change.
         .task(id: controller.pdfView.map(ObjectIdentifier.init)) {
             items = controller.pdfView?.document.map(OutlineItem.build(from:)) ?? []
         }

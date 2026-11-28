@@ -2,15 +2,11 @@ import CoreImage
 import PDFKit
 import SwiftUI
 
-/// Hosts PDFKit's PDFView. All behavior goes through ReaderController; this
-/// view only creates the PDFView and hands it over.
 struct PDFKitView: NSViewRepresentable {
     let document: PDFDocument
     let controller: ReaderController
     @AppStorage(Preferences.invertColors) private var invertColors = false
 
-    /// Invert plus a 180° hue shift keeps colors recognizable while making
-    /// white pages dark.
     private static let invertFilters: [CIFilter] = {
         let invert = CIFilter(name: "CIColorInvert")!
         let hue = CIFilter(name: "CIHueAdjust")!
@@ -30,8 +26,6 @@ struct PDFKitView: NSViewRepresentable {
     func makeNSView(context: Context) -> PDFView {
         let view = PDFView()
         view.document = document
-        // Limits first: setting them after autoScales on a zero-sized view
-        // clamps the scale to the floor and silently turns auto-fit off.
         view.minScaleFactor = ReaderController.minScaleFactor
         view.maxScaleFactor = ReaderController.maxScaleFactor
         view.autoScales = true

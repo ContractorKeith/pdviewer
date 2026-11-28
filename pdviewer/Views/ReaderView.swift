@@ -1,8 +1,6 @@
 import PDFKit
 import SwiftUI
 
-/// Root view for one document window. Integration point only: layout and
-/// wiring. Feature views (sidebar, toolbar, find bar) own their own files.
 struct ReaderView: View {
     let document: PDFDocument
     let fileURL: URL?

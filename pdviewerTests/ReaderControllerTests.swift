@@ -4,10 +4,8 @@ import Testing
 
 @MainActor
 struct ReaderControllerTests {
-    /// Controller attached to a window-less PDFView holding a 5-page document.
     private func makeReader(pages: Int = 5) -> (ReaderController, PDFView) {
         let view = PDFView(frame: NSRect(x: 0, y: 0, width: 600, height: 800))
-        // Same limits PDFKitView sets; PDFView's own default floor is 0.25.
         view.minScaleFactor = ReaderController.minScaleFactor
         view.maxScaleFactor = ReaderController.maxScaleFactor
         view.document = PDFDocument(data: TestPDF.make(pages: pages))
@@ -125,8 +123,6 @@ struct ReaderControllerTests {
         #expect(view.scaleFactor >= ReaderController.minScaleFactor)
     }
 
-    /// A 48x36 in sheet (3456x2592 pt) must fit a 650 pt wide view, below the old 25% floor.
-    /// Built like PDFKitView: zero-sized at first, then laid out, which is when the floor applies.
     @Test func fitWidthFitsLargeSheets() {
         let doc = PDFDocument()
         let page = PDFPage()
