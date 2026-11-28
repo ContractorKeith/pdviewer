@@ -12,6 +12,16 @@ struct ReadingPositionStoreTests {
         return (dir.appending(path: "sub/positions.json"), pdf)
     }
 
+    private final class Clock {
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+    }
+
+    private func stored(at url: URL) throws -> [String: ReadingPosition] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode([String: ReadingPosition].self, from: Data(contentsOf: url))
+    }
+
     private func makeController(pages: Int = 10) -> (ReaderController, PDFView) {
         let view = PDFView(frame: NSRect(x: 0, y: 0, width: 600, height: 800))
         view.document = PDFDocument(data: TestPDF.make(pages: pages))
@@ -69,27 +79,28 @@ struct ReadingPositionStoreTests {
             at: paths.store.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("{ not json".utf8).write(to: paths.store)
         let store = ReadingPositionStore(fileURL: paths.store)
-        #expect(store.position(for: paths.pdf) == nil)
 
         let (reader, _) = makeController()
         reader.goToPage(index: 2)
         store.save(for: paths.pdf, from: reader)
-        #expect(store.position(for: paths.pdf)?.pageIndex == 2)
+        store.flush()
+        #expect(try stored(at: paths.store)[ReadingPositionStore.key(for: paths.pdf)]?.pageIndex == 2)
     }
 
     @Test func evictsOldestBeyondCapacity() throws {
         let paths = try makePaths()
-        let store = ReadingPositionStore(fileURL: paths.store, capacity: 3)
+        let clock = Clock()
+        let store = ReadingPositionStore(fileURL: paths.store, capacity: 3, now: { clock.now })
         let (reader, _) = makeController()
         let dir = paths.pdf.deletingLastPathComponent()
         let urls = (0..<5).map { dir.appending(path: "f\($0).pdf") }
         for url in urls {
             store.save(for: url, from: reader)
-            Thread.sleep(forTimeInterval: 0.01)
+            clock.now += 1
         }
-        #expect(store.position(for: urls[0]) == nil)
-        #expect(store.position(for: urls[1]) == nil)
-        for url in urls[2...] { #expect(store.position(for: url) != nil) }
+        store.flush()
+        let keys = Set(try stored(at: paths.store).keys)
+        #expect(keys == Set(urls[2...].map(ReadingPositionStore.key(for:))))
     }
 
     @Test func debounceCoalescesWrites() throws {
@@ -99,11 +110,12 @@ struct ReadingPositionStoreTests {
         store.save(for: paths.pdf, from: reader)
         reader.goToPage(index: 3)
         store.save(for: paths.pdf, from: reader)
-        #expect(store.writeCount == 0)
+        #expect(!FileManager.default.fileExists(atPath: paths.store.path))
         store.flush()
+        #expect(try stored(at: paths.store)[ReadingPositionStore.key(for: paths.pdf)]?.pageIndex == 3)
+        try FileManager.default.removeItem(at: paths.store)
         store.flush()
-        #expect(store.writeCount == 1)
-        #expect(FileManager.default.fileExists(atPath: paths.store.path))
+        #expect(!FileManager.default.fileExists(atPath: paths.store.path))
     }
 
     @Test func savesAreIgnoredBeforeRestoreOverwritesExistingEntry() throws {
@@ -127,7 +139,7 @@ struct ReadingPositionStoreTests {
         try Data(json.utf8).write(to: url)
     }
 
-    private func entry(_ url: URL, page: Int, mode: Int = 1, scale: String = "1.5") -> String {
+    private func entry(_ url: URL, page: Int, mode: String = "1", scale: String = "1.5") -> String {
         let key = ReadingPositionStore.key(for: url)
         return """
         "\(key)": {"pageIndex": \(page), "scaleFactor": \(scale), "autoScales": false,
@@ -135,8 +147,8 @@ struct ReadingPositionStoreTests {
         """
     }
 
-    @Test(arguments: [-1, 4, 99, Int.max])
-    func outOfRangeDisplayModeIsIgnored(_ mode: Int) throws {
+    @Test(arguments: ["-1", "4", "99", "\(Int.max)", "\"sideways\"", "null"])
+    func unknownDisplayModeIsIgnored(_ mode: String) throws {
         let paths = try makePaths()
         try writeStore("{\(entry(paths.pdf, page: 3, mode: mode))}", to: paths.store)
         let (reader, view) = makeController()
@@ -145,12 +157,43 @@ struct ReadingPositionStoreTests {
         #expect(reader.currentPageIndex == 3)
     }
 
-    @Test func validDisplayModeIsRestored() throws {
+    @Test(arguments: ["2", "\"twoUp\""])
+    func storedDisplayModeIsRestored(_ mode: String) throws {
         let paths = try makePaths()
-        try writeStore("{\(entry(paths.pdf, page: 2, mode: 2))}", to: paths.store)
+        try writeStore("{\(entry(paths.pdf, page: 2, mode: mode))}", to: paths.store)
         let (reader, view) = makeController()
         ReadingPositionStore(fileURL: paths.store).restore(for: paths.pdf, into: reader)
         #expect(view.displayMode == .twoUp)
+    }
+
+    @Test func displayModeIsSavedByName() throws {
+        let paths = try makePaths()
+        let (reader, _) = makeController()
+        reader.setDisplayMode(.twoUpContinuous)
+        reader.refresh()
+        let store = ReadingPositionStore(fileURL: paths.store)
+        store.save(for: paths.pdf, from: reader)
+        store.flush()
+        #expect(try String(contentsOf: paths.store, encoding: .utf8).contains("\"twoUpContinuous\""))
+    }
+
+    @Test func restoreWaitsUntilThePDFViewIsAttached() throws {
+        let paths = try makePaths()
+        let (c1, _) = makeController()
+        c1.goToPage(index: 7)
+        let first = ReadingPositionStore(fileURL: paths.store)
+        first.save(for: paths.pdf, from: c1)
+        first.flush()
+
+        let store = ReadingPositionStore(fileURL: paths.store)
+        let late = ReaderController()
+        store.restore(for: paths.pdf, into: late)
+        let view = PDFView(frame: NSRect(x: 0, y: 0, width: 600, height: 800))
+        view.document = PDFDocument(data: TestPDF.make(pages: 10))
+        late.attach(view)
+        store.save(for: paths.pdf, from: late)
+        store.restore(for: paths.pdf, into: late)
+        #expect(late.currentPageIndex == 7)
     }
 
     @Test func oneMalformedEntryKeepsTheOthers() throws {
@@ -158,8 +201,8 @@ struct ReadingPositionStoreTests {
         let other = paths.pdf.deletingLastPathComponent().appending(path: "other.pdf")
         let bad = "\"\(ReadingPositionStore.key(for: other))\": {\"pageIndex\": \"3\"}"
         try writeStore("{\(bad), \(entry(paths.pdf, page: 4))}", to: paths.store)
-        let store = ReadingPositionStore(fileURL: paths.store)
-        #expect(store.position(for: paths.pdf)?.pageIndex == 4)
-        #expect(store.position(for: other) == nil)
+        let (reader, _) = makeController()
+        ReadingPositionStore(fileURL: paths.store).restore(for: paths.pdf, into: reader)
+        #expect(reader.currentPageIndex == 4)
     }
 }

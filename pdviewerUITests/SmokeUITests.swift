@@ -8,13 +8,37 @@ final class SmokeUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        let pdf = try Self.writeFixture()
+    }
+
+    @MainActor
+    private func launch(_ pdf: URL) {
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", pdf.path]
         app.launch()
     }
 
     @MainActor
+    func testRemembersPageAcrossRelaunch() throws {
+        let pdf = try Self.writeFixture(named: "remember.pdf")
+        launch(pdf)
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 15), "document window did not appear")
+        app.typeKey(.downArrow, modifierFlags: .command)
+        XCTAssertTrue(window.title.contains("Page 5 of 5")
+                      || app.staticTexts["Page 5 of 5"].waitForExistence(timeout: 5), "title was \(window.title)")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "app did not quit")
+
+        launch(pdf)
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15), "window did not reopen")
+        let restored = NSPredicate(format: "title CONTAINS 'Page 5 of 5'")
+        let wait = XCTNSPredicateExpectation(predicate: restored, object: app.windows.firstMatch)
+        XCTAssertEqual(XCTWaiter.wait(for: [wait], timeout: 10), .completed,
+                       "position not restored: \(app.windows.firstMatch.title)")
+    }
+
+    @MainActor
     func testOpensAndRendersPDF() throws {
+        launch(try Self.writeFixture(named: "smoke.pdf"))
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 15), "document window did not appear")
         XCTAssertTrue(window.title.hasPrefix("smoke.pdf"), "title was \(window.title)")
@@ -50,11 +74,11 @@ final class SmokeUITests: XCTestCase {
         }
     }
 
-    private static func writeFixture() throws -> URL {
+    private static func writeFixture(named name: String) throws -> URL {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let dir = home.appending(path: "Library/Containers/com.contractorkeith.pdviewer/Data/Documents")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appending(path: "smoke.pdf")
+        let url = dir.appending(path: name)
 
         let doc = TextPDF.make(pages: (1...5).map { i in
             "Chapter \(i)\n\nalpha beta gamma delta. Page \(i) of the smoke test."
