@@ -180,8 +180,10 @@ make test     # 44 unit tests (Swift Testing): document loading, controller logi
               # outline flattening, history, search, reading-position store
 make uitest   # one XCUITest smoke run: launches the app with a generated PDF,
               # checks title, outline, search, and invert, saves screenshots
-make lint     # swiftlint
+make lint     # swiftlint, including the no-comments rule
 ```
+
+The code has no comments; design decisions live in [`docs/adr/`](docs/adr/).
 
 Unit tests build their PDFs in memory, so there are no fixture files in the repo.
 
@@ -192,6 +194,11 @@ SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" \
 NOTARY_PROFILE=pdviewer-notary \
 scripts/release.sh 0.1.0
 ```
+
+One-time notarization setup (stores an app-specific password in the keychain):
+`xcrun notarytool store-credentials pdviewer-notary --apple-id <apple-id> --team-id <TEAMID>`.
+
+To redraw the app icon: `swift scripts/make-icon.swift pdviewer/Resources/Assets.xcassets/AppIcon.appiconset`.
 
 Archives a Release build, signs it, packages a DMG with `hdiutil`, submits it to Apple
 for notarization, staples the ticket, and writes a SHA-256 next to it. Without

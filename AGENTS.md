@@ -8,8 +8,8 @@ left off.
 
 ## Status
 active — v1 feature-complete 2026-10-31 (milestones 1–6). Milestone 7 (signed DMG
-release) pending Keith's Developer ID signing. Plan: `docs/PLAN.md`. Architecture
-decision: `docs/features/document-architecture/DECISION.md`.
+release) pending Keith's Developer ID signing. Plan: `docs/PLAN.md`. Decisions:
+`docs/adr/` (index in its README).
 Skeptic reviews: round 2 (2026-11-01, `f3e8082`) fixed #5, #6, #7; open weaknesses
 (unused bookmarks entitlement, File > Save touches mtime, no branch protection) are in
 `worklog/reports/pdviewer-review-2026-11-01.md`.
@@ -21,7 +21,8 @@ make build   # Debug build into build/
 make test    # unit tests (Swift Testing)
 make uitest  # one XCUITest smoke run: opens a PDF, checks sidebar/search, saves screenshots
 make run PDF=path/to/file.pdf   # build and open the app with a file
-make lint    # swiftlint
+make lint    # swiftlint (no_comments ratchet) + scripts/check-comments.sh
+make lint-baseline  # rewrite .swiftlint-baseline.json; only after deleting comments
 ```
 Requires Xcode 16+ and `brew install xcodegen`. The `.xcodeproj`, `Info.plist`, and
 entitlements are generated and gitignored; edit `project.yml` instead.
@@ -60,6 +61,8 @@ Views never touch `PDFView` directly; they go through `ReaderController`.
   ⌥⌘G go to page, ⌘[/⌘] back/forward, ⌘F find, ⌘G/⇧⌘G next/previous, ⌥⌘I invert.
 - Set PDFView scale limits before `autoScales`; the other order clamps a zero-sized
   view to the floor and turns auto-fit off (regression test covers it).
+- No code comments (ADR 0001). Names carry the what, `docs/adr/` carries the why, and a
+  shortcut gets an issue labelled `excuse`. `/delete-comment` runs the sweep.
 - Commit format `<type>: <description>`. Agent commits are authored by @ContractorKeith only.
 
 ## Out of Scope

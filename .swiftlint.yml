@@ -1,6 +1,7 @@
 included:
   - pdviewer
   - pdviewerTests
+  - pdviewerUITests
 disabled_rules:
   - trailing_whitespace
   - todo
@@ -9,7 +10,15 @@ opt_in_rules:
   - closure_spacing
 line_length:
   warning: 120
-  ignores_comments: true
 identifier_name:
   min_length: 2
   excluded: [x, y, i, id]
+custom_rules:
+  no_comments:
+    name: "No comments"
+    regex: "(//|/\\*)"
+    match_kinds:
+      - comment
+      - doccomment
+    message: "Comments are banned. Name things so the code says what; record the why in docs/adr/. See the delete-comment skill."
+    severity: error

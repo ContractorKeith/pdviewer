@@ -22,4 +22,12 @@ jobs:
             -destination 'platform=macOS' -derivedDataPath build \
             CODE_SIGN_IDENTITY=- test
       - name: Lint
-        run: brew install swiftlint && swiftlint lint --strict --quiet
+        run: brew install swiftlint && swiftlint lint --strict --quiet --baseline .swiftlint-baseline.json
+      - name: Comment ratchet
+        run: |
+          if [ -n "${{ github.base_ref }}" ]; then
+            git fetch --depth=1 origin "${{ github.base_ref }}"
+            scripts/check-comments.sh FETCH_HEAD
+          else
+            scripts/check-comments.sh
+          fi
