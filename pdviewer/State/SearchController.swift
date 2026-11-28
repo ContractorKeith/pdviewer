@@ -22,7 +22,6 @@ final class SearchController {
     @ObservationIgnored private var flushTask: Task<Void, Never>?
     @ObservationIgnored private var highlightsDirty = false
     @ObservationIgnored private var resultsCleared = true
-    @ObservationIgnored private(set) var endEventCount = 0
     @ObservationIgnored private var pendingScans = 0
     @ObservationIgnored private weak var searchedDocument: PDFDocument?
     @ObservationIgnored private let delegateProxy = DelegateProxy()
@@ -128,22 +127,14 @@ final class SearchController {
     }
 
     fileprivate func didMatch(_ selection: PDFSelection) {
-        guard isSearching, matchesQuery(selection) else { return }
+        guard isSearching else { return }
         selection.color = Self.matchColor
         results.append(selection)
         if currentIndex == nil { select(0) }
         scheduleHighlightFlush()
     }
 
-    private func matchesQuery(_ selection: PDFSelection) -> Bool {
-        guard let text = selection.string?.precomposedStringWithCompatibilityMapping else { return false }
-        var options: String.CompareOptions = [.diacriticInsensitive, .widthInsensitive]
-        if !caseSensitive { options.insert(.caseInsensitive) }
-        return text.compare(query.precomposedStringWithCompatibilityMapping, options: options) == .orderedSame
-    }
-
     fileprivate func didEndFind() {
-        endEventCount += 1
         pendingScans = max(0, pendingScans - 1)
         guard isSearching, pendingScans == 0 else { return }
         isSearching = false
